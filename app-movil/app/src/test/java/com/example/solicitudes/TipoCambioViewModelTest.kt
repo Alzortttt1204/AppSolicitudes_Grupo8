@@ -18,6 +18,7 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import java.io.IOException
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class TipoCambioViewModelTest : StringSpec({
@@ -91,7 +92,7 @@ class TipoCambioViewModelTest : StringSpec({
     "si la API externa falla, debe mostrar un error y se puede reintentar" {
         runTest(dispatcher) {
             val fakeRepository = mockk<TipoCambioRepository>()
-            coEvery { fakeRepository.getTipoCambio() } throws RuntimeException("Sin internet")
+            coEvery { fakeRepository.getTipoCambio() } throws IOException("Sin internet")
 
             val testViewModel = TipoCambioViewModel(fakeRepository)
             advanceUntilIdle()
@@ -108,6 +109,19 @@ class TipoCambioViewModelTest : StringSpec({
 
             testViewModel.estado.value.error.shouldBeNull()
             testViewModel.estado.value.dolar shouldBe 900.0
+        }
+    }
+
+    "si la API externa responde con un código de error, también muestra el error" {
+        runTest(dispatcher) {
+            val fakeRepository = mockk<TipoCambioRepository>()
+            coEvery { fakeRepository.getTipoCambio() } throws errorHttp(503)
+
+            val testViewModel = TipoCambioViewModel(fakeRepository)
+            advanceUntilIdle()
+
+            testViewModel.estado.value.error shouldBe "No se pudo obtener el tipo de cambio"
+            testViewModel.estado.value.cargando shouldBe false
         }
     }
 })

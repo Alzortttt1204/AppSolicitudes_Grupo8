@@ -21,9 +21,10 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import java.io.IOException
 
 @OptIn(ExperimentalCoroutinesApi::class)
-class SolicitudViewModelTest : StringSpec({
+class   SolicitudViewModelTest : StringSpec({
 
     val dispatcher = StandardTestDispatcher()
 
@@ -74,10 +75,11 @@ class SolicitudViewModelTest : StringSpec({
         viewModel.onServicioChange("Sitio web")
     }
 
-    "solicitudes debe contener los datos del microservicio al iniciar" {
+    "cargarSolicitudes debe traer los datos del microservicio" {
         runTest(dispatcher) {
             val testViewModel = SolicitudViewModel(crearFakeRepository())
 
+            testViewModel.cargarSolicitudes()
             advanceUntilIdle()
 
             testViewModel.solicitudes.value shouldContainExactly fakeSolicitudes
@@ -88,9 +90,11 @@ class SolicitudViewModelTest : StringSpec({
     "errorLista debe tener un mensaje si el microservicio no responde" {
         runTest(dispatcher) {
             val fakeRepository = mockk<SolicitudRepository>()
-            coEvery { fakeRepository.getSolicitudes() } throws RuntimeException("Sin conexión")
+            coEvery { fakeRepository.getSolicitudes() } throws IOException("Sin conexión")
+            coEvery { fakeRepository.getSolicitudesGuardadas() } returns emptyList() // nada guardado en Room
 
             val testViewModel = SolicitudViewModel(fakeRepository)
+            testViewModel.cargarSolicitudes()
             advanceUntilIdle()
 
             testViewModel.solicitudes.value shouldBe emptyList()
@@ -195,7 +199,7 @@ class SolicitudViewModelTest : StringSpec({
     "guardar con el microservicio caído debe mostrar errorServidor" {
         runTest(dispatcher) {
             val fakeRepository = crearFakeRepository()
-            coEvery { fakeRepository.crearSolicitud(any()) } throws RuntimeException("Sin conexión")
+            coEvery { fakeRepository.crearSolicitud(any()) } throws IOException("Sin conexión")
 
             val testViewModel = SolicitudViewModel(fakeRepository)
             llenarFormulario(testViewModel)
@@ -240,7 +244,7 @@ class SolicitudViewModelTest : StringSpec({
     "eliminar con el microservicio caído debe mostrar errorServidor" {
         runTest(dispatcher) {
             val fakeRepository = crearFakeRepository()
-            coEvery { fakeRepository.eliminarSolicitud(any()) } throws RuntimeException("Sin conexión")
+            coEvery { fakeRepository.eliminarSolicitud(any()) } throws IOException("Sin conexión")
 
             val testViewModel = SolicitudViewModel(fakeRepository)
             testViewModel.editarSolicitud(fakeSolicitudes[1])
