@@ -43,6 +43,7 @@ fun ListaSolicitudesScreen(
     // La lista viene del microservicio
     val solicitudes by viewModel.solicitudes.collectAsState()
     val errorLista by viewModel.errorLista.collectAsState()
+    val sinConexion by viewModel.sinConexion.collectAsState()
 
     // Cada vez que se abre la pantalla se pide la lista actualizada (GET)
     LaunchedEffect(Unit) {
@@ -60,36 +61,20 @@ fun ListaSolicitudesScreen(
                 }
             )
         },
-        // Botón: agregar una nueva solicitud
+        // Botón: agregar una nueva solicitud (solo roles con permiso CREAR_SOLICITUD)
         floatingActionButton = {
-            FloatingActionButton(
-                onClick = {
-                    viewModel.nuevaSolicitud()
-                    navController.navigate("formulario")
+            if (viewModel.puedeCrear()) {
+                FloatingActionButton(
+                    onClick = {
+                        viewModel.nuevaSolicitud()
+                        navController.navigate("formulario")
+                    }
+                ) {
+                    Icon(Icons.Filled.Add, contentDescription = "Nueva solicitud")
                 }
-            ) {
-                Icon(Icons.Filled.Add, contentDescription = "Nueva solicitud")
             }
         }
     ) { innerPadding ->
-        // Sin conexión con el microservicio se muestra el error; si no, el aviso de lista vacía
-        if (errorLista != null) {
-            Text(
-                errorLista ?: "",
-                color = MaterialTheme.colorScheme.error,
-                modifier = Modifier
-                    .padding(innerPadding)
-                    .padding(16.dp)
-            )
-        } else if (solicitudes.isEmpty()) {
-            Text(
-                "No hay solicitudes registradas. Usa el botón + para agregar una.",
-                modifier = Modifier
-                    .padding(innerPadding)
-                    .padding(16.dp)
-            )
-        }
-
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
@@ -97,6 +82,25 @@ fun ListaSolicitudesScreen(
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
+            // Sin conexión: se muestran las solicitudes guardadas en el teléfono (Room)
+            if (sinConexion) {
+                item {
+                    Text(
+                        "Sin conexión: se muestran las solicitudes guardadas en el teléfono",
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+            }
+            // Error con el microservicio; si no hay error y la lista está vacía, un aviso
+            if (errorLista != null) {
+                item { Text(errorLista ?: "", color = MaterialTheme.colorScheme.error) }
+            } else if (solicitudes.isEmpty()) {
+                item { Text("No hay solicitudes registradas.") }
+            }
+            // Resumen por estado (supervisor y administrador)
+            if (viewModel.puedeVerResumen() && solicitudes.isNotEmpty()) {
+                item { ResumenEstados(viewModel.resumen(solicitudes)) }
+            }
             items(solicitudes, key = { it.id ?: 0L }) { solicitud ->
                 SolicitudItem(
                     solicitud = solicitud,
@@ -135,6 +139,9 @@ fun SolicitudItem(
             }
             Text(solicitud.titulo, style = MaterialTheme.typography.titleMedium)
             Text("Categoría: ${solicitud.categoria}", style = MaterialTheme.typography.bodyMedium)
+            solicitud.usuarioNombre?.let {
+                Text("Cliente: $it", style = MaterialTheme.typography.bodySmall)
+            }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     solicitud.fechaHora ?: "",
@@ -143,6 +150,22 @@ fun SolicitudItem(
                 )
                 if (solicitud.evidenciaUri != null) {
                     Icon(Icons.Filled.Image, contentDescription = "Tiene foto de evidencia")
+                }
+            }
+        }
+    }
+}
+
+// Tarjeta con la cantidad de solicitudes en cada estado
+@Composable
+fun ResumenEstados(resumen: Map<String, Int>) {
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(12.dp)) {
+            Text("Resumen", style = MaterialTheme.typography.titleMedium)
+            resumen.forEach { (estado, cantidad) ->
+                Row {
+                    Text(estado, modifier = Modifier.weight(1f))
+                    Text("$cantidad")
                 }
             }
         }

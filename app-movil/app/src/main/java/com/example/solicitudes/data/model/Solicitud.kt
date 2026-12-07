@@ -10,5 +10,7 @@ data class Solicitud(
     val servicio: String,
     val estado: String? = null,       // "Recibida" al crear, lo pone el microservicio
     val fechaHora: String? = null,    // Fecha de registro, la pone el microservicio
-    val evidenciaUri: String? = null  // Foto de evidencia (cámara o galería)
+    val evidenciaUri: String? = null, // Foto de evidencia (cámara o galería)
+    val usuarioId: Long? = null,      // Quién la creó (id en ms-usuarios)
+    val usuarioNombre: String? = null // Nombre de quien la creó, para mostrarlo en la lista
 )

@@ -4,6 +4,8 @@ plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
+    // KSP genera el código de Room (DAO y base de datos) al compilar
+    alias(libs.plugins.ksp)
 }
 
 // Claves de la firma del APK: se leen de keystore.properties (ese archivo NO se sube a GitHub)
@@ -89,6 +91,11 @@ dependencies {
 
     // Íconos de Compose
     implementation(libs.androidx.material.icons.extended)
+
+    // Room: base de datos local (SQLite) para guardar las solicitudes en el teléfono
+    implementation(libs.androidx.room.runtime)
+    implementation(libs.androidx.room.ktx)
+    ksp(libs.androidx.room.compiler)
 
     // Retrofit y Gson Converter (microservicio y API externa)
     implementation("com.squareup.retrofit2:retrofit:2.11.0")

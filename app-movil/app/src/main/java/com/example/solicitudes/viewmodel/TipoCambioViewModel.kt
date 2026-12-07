@@ -7,6 +7,8 @@ import com.example.solicitudes.repository.TipoCambioRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import retrofit2.HttpException
+import java.io.IOException
 
 // ViewModel que mantiene el tipo de cambio obtenido de la API externa
 class TipoCambioViewModel(
@@ -43,7 +45,11 @@ class TipoCambioViewModel(
                         actualizado = respuesta.ultimaActualizacion
                     )
                 }
-            } catch (e: Exception) {
+            } catch (e: HttpException) {
+                // La API externa respondió con un código de error
+                _estado.value = TipoCambioUiState(cargando = false, error = "No se pudo obtener el tipo de cambio")
+            } catch (e: IOException) {
+                // Sin internet o la API no respondió
                 _estado.value = TipoCambioUiState(cargando = false, error = "No se pudo obtener el tipo de cambio")
             }
         }

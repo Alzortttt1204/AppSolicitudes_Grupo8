@@ -31,6 +31,7 @@ import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Error
 import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.PhotoLibrary
+import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.Title
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -106,10 +107,22 @@ fun SolicitudFormScreen(
 
     val editando = estado.solicitudEditando
 
+    // Permisos según el rol de quien inició sesión (los decide el ViewModel)
+    val editable = viewModel.puedeEditar()
+    var estadosAbiertos by remember { mutableStateOf(false) }
+
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(if (editando == null) "Nueva solicitud" else "Editar solicitud") },
+                title = {
+                    Text(
+                        when {
+                            editando == null -> "Nueva solicitud"
+                            editable -> "Editar solicitud"
+                            else -> "Ver solicitud"
+                        }
+                    )
+                },
                 navigationIcon = {
                     IconButton(onClick = { navController.popBackStack() }) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Volver")
@@ -133,6 +146,43 @@ fun SolicitudFormScreen(
                         Text("Código: ${editando.codigo}", style = MaterialTheme.typography.titleSmall)
                         Text("Estado: ${editando.estado}")
                         Text("Creada: ${editando.fechaHora}", style = MaterialTheme.typography.bodySmall)
+                        editando.usuarioNombre?.let {
+                            Text("Creada por: $it", style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                }
+            }
+
+            // Cambiar estado: solo técnico y administrador (permiso CAMBIAR_ESTADO)
+            if (viewModel.puedeCambiarEstado()) {
+                ExposedDropdownMenuBox(
+                    expanded = estadosAbiertos,
+                    onExpandedChange = { estadosAbiertos = it && !estado.guardando }
+                ) {
+                    OutlinedTextField(
+                        value = editando?.estado ?: "",
+                        onValueChange = {},
+                        readOnly = true,
+                        label = { Text("Cambiar estado") },
+                        leadingIcon = { Icon(Icons.Filled.Sync, contentDescription = null) },
+                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = estadosAbiertos) },
+                        modifier = Modifier
+                            .menuAnchor(MenuAnchorType.PrimaryNotEditable)
+                            .fillMaxWidth()
+                    )
+                    ExposedDropdownMenu(
+                        expanded = estadosAbiertos,
+                        onDismissRequest = { estadosAbiertos = false }
+                    ) {
+                        viewModel.estados.forEach { nuevo ->
+                            DropdownMenuItem(
+                                text = { Text(nuevo) },
+                                onClick = {
+                                    estadosAbiertos = false
+                                    if (nuevo != editando?.estado) viewModel.cambiarEstado(nuevo)
+                                }
+                            )
+                        }
                     }
                 }
             }
@@ -141,6 +191,7 @@ fun SolicitudFormScreen(
             OutlinedTextField(
                 value = estado.titulo,
                 onValueChange = viewModel::onTituloChange,
+                enabled = editable,
                 label = { Text("Título") },
                 singleLine = true,
                 leadingIcon = { Icon(Icons.Filled.Title, contentDescription = null) },
@@ -160,6 +211,7 @@ fun SolicitudFormScreen(
             OutlinedTextField(
                 value = estado.descripcion,
                 onValueChange = viewModel::onDescripcionChange,
+                enabled = editable,
                 label = { Text("Descripción") },
                 minLines = 3,
                 leadingIcon = { Icon(Icons.Filled.Description, contentDescription = null) },
@@ -178,12 +230,13 @@ fun SolicitudFormScreen(
             // Campo categoría (lista desplegable)
             ExposedDropdownMenuBox(
                 expanded = categoriasAbiertas,
-                onExpandedChange = { categoriasAbiertas = it }
+                onExpandedChange = { categoriasAbiertas = it && editable }
             ) {
                 OutlinedTextField(
                     value = estado.categoria,
                     onValueChange = {},
                     readOnly = true,
+                    enabled = editable,
                     label = { Text("Categoría") },
                     leadingIcon = { Icon(Icons.Filled.Category, contentDescription = null) },
                     trailingIcon = {
@@ -224,6 +277,7 @@ fun SolicitudFormScreen(
             OutlinedTextField(
                 value = estado.servicio,
                 onValueChange = viewModel::onServicioChange,
+                enabled = editable,
                 label = { Text("Servicio relacionado") },
                 placeholder = { Text("Ej: Sitio web, Hosting, Correo") },
                 singleLine = true,
@@ -241,7 +295,9 @@ fun SolicitudFormScreen(
             )
 
             // Evidencia ficticia: foto con la cámara o imagen de la galería
-            Text("Evidencia (opcional)", style = MaterialTheme.typography.titleSmall)
+            if (editable || estado.evidenciaUri != null) {
+                Text("Evidencia (opcional)", style = MaterialTheme.typography.titleSmall)
+            }
 
             // Animación: la foto aparece con un desvanecido y se expande al adjuntarla
             AnimatedVisibility(
@@ -251,7 +307,8 @@ fun SolicitudFormScreen(
                 estado.evidenciaUri?.let { FotoEvidencia(it) }
             }
 
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            // Cámara y galería solo si se puede editar
+            if (editable) Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 OutlinedButton(
                     onClick = {
                         val uri = crearUriFoto(context)
@@ -276,8 +333,8 @@ fun SolicitudFormScreen(
                 }
             }
 
-            // Botón: guardar
-            Button(
+            // Botón: guardar (solo quien puede crear o editar esta solicitud)
+            if (editable) Button(
                 onClick = {
                     if (viewModel.validarFormulario()) {
                         viewModel.guardar()
@@ -288,11 +345,11 @@ fun SolicitudFormScreen(
                     .fillMaxWidth()
                     .padding(top = 8.dp)
             ) {
-                Text("Guardar")
+                Text("Enviar solicitud")
             }
 
-            // Botón: eliminar (solo al editar una solicitud existente)
-            if (editando != null) {
+            // Botón: eliminar (solo quien la creó o el administrador)
+            if (viewModel.puedeEliminar()) {
                 OutlinedButton(
                     onClick = { viewModel.eliminar() },
                     enabled = !estado.guardando,
