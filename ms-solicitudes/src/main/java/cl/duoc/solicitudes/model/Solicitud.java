@@ -45,6 +45,10 @@ public class Solicitud {
     @Column(length = 500)
     private String evidenciaUri;
 
+    // Quién creó la solicitud (id y nombre del usuario de ms-usuarios). Lo envía la app al crear
+    private Long usuarioId;
+    private String usuarioNombre;
+
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
 
@@ -71,4 +75,10 @@ public class Solicitud {
 
     public String getEvidenciaUri() { return evidenciaUri; }
     public void setEvidenciaUri(String evidenciaUri) { this.evidenciaUri = evidenciaUri; }
+
+    public Long getUsuarioId() { return usuarioId; }
+    public void setUsuarioId(Long usuarioId) { this.usuarioId = usuarioId; }
+
+    public String getUsuarioNombre() { return usuarioNombre; }
+    public void setUsuarioNombre(String usuarioNombre) { this.usuarioNombre = usuarioNombre; }
 }

@@ -22,9 +22,28 @@ public class SolicitudService {
         this.repository = repository;
     }
 
+    // Estados posibles, en el orden en que avanza una solicitud
+    public static final List<String> ESTADOS = List.of("Recibida", "En proceso", "Resuelta", "Cerrada");
+
     // Todas las solicitudes, las más nuevas primero
     public List<Solicitud> listar() {
         return repository.findAll(Sort.by(Sort.Direction.DESC, "id"));
+    }
+
+    // Solo las solicitudes que creó ese usuario (lo que ve un cliente)
+    public List<Solicitud> listarPorUsuario(Long usuarioId) {
+        return repository.findByUsuarioIdOrderByIdDesc(usuarioId);
+    }
+
+    // Cambia el estado (lo usan técnico y administrador). Vacío si la solicitud no existe
+    public Optional<Solicitud> cambiarEstado(Long id, String estado) {
+        if (!ESTADOS.contains(estado)) {
+            throw new IllegalArgumentException("Estado no válido: " + estado);
+        }
+        return repository.findById(id).map(existente -> {
+            existente.setEstado(estado);
+            return repository.save(existente);
+        });
     }
 
     public Optional<Solicitud> buscarPorId(Long id) {
@@ -40,7 +59,7 @@ public class SolicitudService {
         return repository.save(solicitud);
     }
 
-    // Edita los datos de una solicitud; el código, el estado y la fecha no cambian
+    // Edita los datos de una solicitud; el código, el estado, la fecha y el dueño no cambian
     public Optional<Solicitud> actualizar(Long id, Solicitud datos) {
         return repository.findById(id).map(existente -> {
             existente.setTitulo(datos.getTitulo());
