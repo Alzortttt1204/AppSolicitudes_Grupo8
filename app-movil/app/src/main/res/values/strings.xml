@@ -1,3 +1,4 @@
 <resources>
-    <string name="app_name">Solicitudes</string>
+    <string name="app_name">SoliTrack</string>
+    <string name="app_lema">Gestión de solicitudes</string>
 </resources>
