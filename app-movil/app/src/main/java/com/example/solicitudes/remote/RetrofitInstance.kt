@@ -15,6 +15,15 @@ object RetrofitInstance {
             .create(ApiService::class.java) // Implementa la interfaz ApiService
     }
 
+    // Microservicio de usuarios (login, registro, roles). Corre en otro puerto: 8081
+    val apiUsuarios: UsuarioApiService by lazy {
+        Retrofit.Builder()
+            .baseUrl("http://10.0.2.2:8081/")
+            .addConverterFactory(GsonConverterFactory.create())
+            .build()
+            .create(UsuarioApiService::class.java)
+    }
+
     // API externa pública (tipo de cambio del dólar). Es otro servidor, por eso otra URL base
     val apiTipoCambio: TipoCambioApiService by lazy {
         Retrofit.Builder()

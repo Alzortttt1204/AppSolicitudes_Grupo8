@@ -1,113 +1,122 @@
 package com.example.solicitudes.ui.screens
 
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Error
+import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.automirrored.outlined.Assignment
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
+import com.example.solicitudes.R
 import com.example.solicitudes.viewmodel.LoginViewModel
+import com.example.solicitudes.viewmodel.SesionViewModel
 
 @Composable
 fun LoginScreen(
     navController: NavController,
-    viewModel: LoginViewModel
+    viewModel: LoginViewModel,
+    sesionViewModel: SesionViewModel
 ) {
     val estado by viewModel.estado.collectAsState()
+
+    // Cuando el servidor confirma el login: se guarda la sesión y se va al menú
+    LaunchedEffect(estado.usuarioIngresado) {
+        estado.usuarioIngresado?.let { usuario ->
+            sesionViewModel.iniciarSesion(usuario)
+            // Al entrar al menú, el login sale de la pila (atrás no vuelve al login)
+            navController.navigate("menu") {
+                popUpTo("login") { inclusive = true }
+            }
+        }
+    }
 
     Scaffold { innerPadding ->
         Column(
             Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
-                // Permite desplazar la pantalla en horizontal para llegar al botón Ingresar
+                // Permite desplazar la pantalla en vertical para llegar al botón Ingresar
                 .verticalScroll(rememberScrollState())
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Icon(
-                Icons.AutoMirrored.Outlined.Assignment,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(64.dp)
+            // Logo propio de la app (res/drawable/logo_solitrack.xml), nombre y lema (res/values/strings.xml)
+            Image(
+                painter = painterResource(R.drawable.logo_solitrack),
+                contentDescription = "Logo de SoliTrack",
+                modifier = Modifier.size(96.dp)
             )
-            Text("Gestión de solicitudes", style = MaterialTheme.typography.headlineSmall)
-            Text("Usuario de prueba: demo / clave: 1234", style = MaterialTheme.typography.bodySmall)
+            Text(
+                stringResource(R.string.app_name),
+                style = MaterialTheme.typography.headlineMedium,
+                color = MaterialTheme.colorScheme.primary
+            )
+            Text(stringResource(R.string.app_lema), style = MaterialTheme.typography.titleMedium)
 
-            // Campo usuario
-            OutlinedTextField(
-                value = estado.usuario,
-                onValueChange = viewModel::onUsuarioChange,
-                label = { Text("Usuario") },
-                singleLine = true,
-                leadingIcon = { Icon(Icons.Filled.Person, contentDescription = null) },
-                trailingIcon = {
-                    if (estado.usuarioError != null) Icon(Icons.Filled.Error, contentDescription = "Error")
-                },
-                isError = estado.usuarioError != null,
-                supportingText = {
-                    estado.usuarioError?.let {
-                        Text(text = it, color = MaterialTheme.colorScheme.error)
-                    }
-                },
-                modifier = Modifier.fillMaxWidth()
+            CampoTexto(
+                valor = estado.correo,
+                onCambio = viewModel::onCorreoChange,
+                etiqueta = "Correo",
+                icono = Icons.Filled.Email,
+                error = estado.correoError,
+                tipoTeclado = KeyboardType.Email
             )
 
-            // Campo clave
-            OutlinedTextField(
-                value = estado.clave,
-                onValueChange = viewModel::onClaveChange,
-                label = { Text("Clave") },
-                singleLine = true,
-                visualTransformation = PasswordVisualTransformation(),
-                leadingIcon = { Icon(Icons.Filled.Lock, contentDescription = null) },
-                trailingIcon = {
-                    if (estado.claveError != null) Icon(Icons.Filled.Error, contentDescription = "Error")
-                },
-                isError = estado.claveError != null,
-                supportingText = {
-                    estado.claveError?.let {
-                        Text(text = it, color = MaterialTheme.colorScheme.error)
-                    }
-                },
-                modifier = Modifier.fillMaxWidth()
+            CampoTexto(
+                valor = estado.clave,
+                onCambio = viewModel::onClaveChange,
+                etiqueta = "Clave",
+                icono = Icons.Filled.Lock,
+                error = estado.claveError,
+                esClave = true
             )
 
-            // Botón: ingresar
+            // Error que devolvió el servidor (credenciales incorrectas o sin conexión)
+            estado.errorServidor?.let {
+                Text(it, color = MaterialTheme.colorScheme.error)
+            }
+
             Button(
-                onClick = {
-                    if (viewModel.validarFormulario()) {
-                        // Al entrar al menú, el login sale de la pila (atrás no vuelve al login)
-                        navController.navigate("menu") {
-                            popUpTo("login") { inclusive = true }
-                        }
-                    }
-                },
+                onClick = { viewModel.ingresar() },
+                enabled = !estado.cargando,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Text("Ingresar")
+                if (estado.cargando) {
+                    CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                } else {
+                    Text("Ingresar")
+                }
+            }
+
+            TextButton(onClick = { navController.navigate("registro") }) {
+                Text("¿No tienes cuenta? Crear cuenta")
+            }
+            TextButton(onClick = { navController.navigate("recuperar") }) {
+                Text("¿Olvidaste tu contraseña?")
             }
         }
     }
