@@ -11,8 +11,9 @@ captures/
 
 # Spring Boot / Maven
 target/
-# Base de datos H2 local (se crea sola al iniciar el microservicio)
+# Bases de datos H2 locales (se crean solas al iniciar cada microservicio)
 ms-solicitudes/data/
+ms-usuarios/data/
 
 # Contraseñas de la firma del APK (nunca se suben)
 keystore.properties
